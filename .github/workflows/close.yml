@@ -9,7 +9,7 @@ on:
       - '.github/workflows/close.yml'
       - 'Yangyang-Stock/**'
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 concurrency:
@@ -24,23 +24,41 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Build closing snapshot
+      - name: Open independent history branch
         working-directory: Yangyang-Stock
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_RUN_NUMBER" == 1 ]]; then
-            mkdir site
-            cp index.html site/
+          ref=$(git ls-remote --heads origin refs/heads/records)
+          if [ -n "$ref" ]; then
+            git fetch --depth=1 origin refs/heads/records
+            git worktree add --detach records FETCH_HEAD
           else
+            git worktree add --detach records HEAD
+            git -C records switch --orphan records
+          fi
+      - name: Calculate stock and ETF returns
+        working-directory: Yangyang-Stock
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != push || ! -f records/meta.json ]]; then
             python3 -u market.py
-            if [[ -f session.txt ]]; then
-              python3 build.py
-            else
-              echo "No new closing session" >> "$GITHUB_STEP_SUMMARY"
+            if [[ ! -f session.txt ]]; then
+              echo 'No closing session today' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            python3 -u daily.py
+            cp site/meta.json records/
+            git -C records config user.name 'github-actions[bot]'
+            git -C records config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git -C records add -- stock etf meta.json
+            if ! git -C records diff --cached --quiet; then
+              git -C records commit --quiet -m "Archive $(cat session.txt) after close"
+              git -C records push origin HEAD:refs/heads/records
             fi
           fi
-          if [[ -s site/index.html ]]; then echo 'READY=yes' >> "$GITHUB_ENV"; fi
+          if [[ -f screen.js ]]; then
+            if [[ ! -f site/meta.json ]]; then python3 publish.py; fi
+            node --check site/screen.js
+            echo 'READY=yes' >> "$GITHUB_ENV"
+          fi
       - uses: actions/upload-pages-artifact@v3
         if: env.READY == 'yes'
         with:

@@ -38,13 +38,17 @@ def bars(code):
   out.append([r[0]]+[round(float(r[j])*factor,5) for j in (1,2,6,5)]+[float(r[7])])
   previous=round(close-float(r[3]),2)
  return out[::-1]
-date=history('zs_000001')[0][0]
+calendar=[r[0] for r in history('zs_000001')][::-1]
+if now.hour<15:calendar=[d for d in calendar if d<now.date().isoformat()]
+date=calendar[-1]
 datetime.strptime(date,'%Y-%m-%d')
-if date!=now.date().isoformat() or now.hour<15:
+if os.getenv('GITHUB_EVENT_NAME')=='schedule' and (date!=now.date().isoformat() or now.hour<15):
  print('No current closing session',date)
  sys.exit(0)
+now=datetime.fromisoformat(date)
 folder=P('report')/date
 folder.mkdir(parents=True,exist_ok=True)
+(folder/'calendar.json').write_text(json.dumps(calendar))
 base='https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.'
 count=int(json.loads(get(base+'getHQNodeStockCount?node=hs_a')))
 def page(p):
@@ -100,4 +104,10 @@ if not data or len(data)<len(eligible)*0.88:raise RuntimeError('有效日线覆�
 
 
 
+cache.clear()
+del data
+import etfs
+funds,etf=etfs.collect(get,now,date)
+(folder/'etf.json').write_text(json.dumps(etf,ensure_ascii=False),encoding='utf8')
+(folder/'etf_scope.json').write_text(json.dumps(funds,ensure_ascii=False),encoding='utf8')
 P('session.txt').write_text(date)
