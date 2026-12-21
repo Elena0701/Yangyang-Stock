@@ -1,0 +1,50 @@
+name: Yangyang close
+on:
+  schedule:
+    - cron: '17 8,10 * * 1-5'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/close.yml'
+      - 'Yangyang-Stock/**'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: yangyang-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build closing snapshot
+        working-directory: Yangyang-Stock
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_RUN_NUMBER" == 1 ]]; then
+            mkdir site
+            cp index.html site/
+          else
+            python3 -u market.py
+            if [[ -f session.txt ]]; then
+              python3 build.py
+            else
+              echo "No new closing session" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          if [[ -s site/index.html ]]; then echo 'READY=yes' >> "$GITHUB_ENV"; fi
+      - uses: actions/upload-pages-artifact@v3
+        if: env.READY == 'yes'
+        with:
+          path: Yangyang-Stock/site
+      - uses: actions/deploy-pages@v4
+        if: env.READY == 'yes'
+        id: deploy
