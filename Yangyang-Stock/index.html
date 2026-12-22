@@ -1,27 +1,46 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1017"><title>羊羊选股 ｜ A 股 · ETF 交易日研究</title><link rel="stylesheet" href="./screen.css?v=3"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1017"><title>羊羊选股 · 量化研究终端</title><link rel="stylesheet" href="./screen.css?v=38"></head>
 <body><header><div class="wrap line">
-<svg width="36" height="36" viewBox="0 0 48 48" aria-hidden="true"><path d="M19 21C9 29-2 15 8 7c7-5 14 1 16 7 2-6 9-12 16-7 10 8-1 22-11 14M24 16v15" stroke="#ffb246" fill="none" stroke-width="4"/><path fill="#ffb246" d="m7 24 12 3 5 8 5-8 12-3-17 21Z"/></svg>
-<strong>羊羊选股</strong><span class="brand">MARKET LAB</span>
-<nav class="line"><button id="scan" class="selected" onclick="view(0)">行情筛选</button><button id="research" onclick="view(1)">策略回测</button><button id="watch" onclick="view(2)">自选</button></nav>
-<span class="push"></span><small id="time"></small><button onclick="help()" class="plain">规则说明</button></div></header>
+<svg width="38" height="38" viewBox="0 0 44 44" fill="none" aria-label="羊羊选股"><g stroke="#51ecce" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"><path d="M22 15C17 1 3 4 3 15c0 10 13 11 13 2 0-5-6-5-6-1m12-1C27 1 41 4 41 15c0 10-13 11-13 2 0-5 6-5 6-1"/><path d="m11 28 11 10 11-10M22 15v13"/></g></svg><strong>羊羊选股</strong><span class="brand">QUANT</span>
+<nav class="line"><button id="labBtn" class="selected" onclick="view(3)">因子研究</button><button id="scan" onclick="view(0)">行情筛选</button><button id="research" onclick="view(1)">信号回测</button><button id="watch" onclick="view(2)">自选</button></nav>
+<span class="push"></span><small id="time"></small><button onclick="mode===3?methods():help()" class="plain">研究方法</button></div></header>
 <main class="wrap"><div class="line commands"><div class="switch"><button id="stock" onclick="choose('stock')">A 股</button><button id="etf" onclick="choose('etf')">ETF</button></div>
 <div class="line dates"><button aria-label="上一交易日" onclick="step(-1)" id="prev">◀</button><select id="day" aria-label="历史选股交易日"></select><button aria-label="下一交易日" id="next" onclick="step(1)">▶</button><button onclick="step(999)">最新</button></div>
-<span id="origin"></span><span class="push"></span><span id="coverage"></span><button id="save" disabled>↓ 导出明细</button></div>
+<span id="origin"></span><span id="marketBreadth"></span><span class="push"></span><span id="coverage"></span><button id="save" hidden disabled>↓ 导出明细</button></div>
 <div id="notice" role="status">正在载入云端交易日档案…</div>
 <div id="desk" hidden>
-<div id="ticker" class="line"></div>
+<div id="lab">
+<div class="lbar line"><div class="line labname"><h1>因子研究</h1><span class="caps">FACTOR LAB</span></div><div id="models" class="segments" aria-label="因子模型"></div>
+<span class="push"></span><label class="fee">交易成本 <select id="fee" aria-label="交易成本"><option value="0">0 bp</option><option value="5" selected>5 bp</option><option value="10">10 bp</option><option value="20">20 bp</option><option value="30">30 bp</option></select></label>
+<select id="length" aria-label="模拟区间"><option value="20">近 20 日</option><option value="60" selected>近 60 日</option><option value="120">近 120 日</option><option value="250">全档案</option></select>
+<button id="stress" onclick="stress()">模型对照</button><button id="brief" class="primary">研究简报 ↗</button></div>
+<div class="labgrid"><section class="panel hero">
+<div class="line labhead"><h2>组合表现</h2><span class="chip">前 10% 等权</span><span class="chip">延迟一日</span>
+<div id="chartType" class="segments right"><button onclick="chartTab(0)">净值</button><button onclick="chartTab(1)">超额</button><button onclick="chartTab(2)">回撤</button></div></div>
+<div id="kpis"></div>
+<div id="navplot"></div>
+<div class="line bottomline"><span id="legends"></span><span class="push"></span><small id="navSpan"></small></div>
+</section>
+<section class="panel diagnostics"><div class="line labhead"><h2>因子检验</h2><button class="plain" onclick="methods()">ⓘ</button><div class="segments right" id="horizons"></div></div>
+<div id="diagnosis"></div></section>
+<section id="leaders" class="panel"><div class="labhead line"><h2>横截面排名</h2><small id="topN"></small><span class="push"></span><input id="lookup" type="search" placeholder="搜索代码 / 名称" aria-label="在全部排名中搜索"><button onclick="exportRank()" title="导出排名">↓ CSV</button></div><div class="scroll"><table><thead id="rankhead"></thead><tbody id="rankbody"></tbody></table></div><div id="rankpage" class="line"></div></section>
+<div class="rstack">
+<section class="panel" id="cloud"><div class="line labhead"><h2>因子分布</h2><small class="right">动量 × 短期反转</small></div>
+<div id="scatter"><canvas aria-label="全样本动量和反转得分散点图"></canvas><div id="hoverPoint" hidden></div></div><div class="line bottomline"><small><i class="dot mint"></i> 前 10%　 <i class="dot violet"></i> 其余样本</small><small class="push">点选查看标的</small></div></section>
+<section class="panel" id="assumptions"><div class="line labhead"><h2>交易假设</h2><button class="plain right" onclick="methods()">方法与限制 ↗</button></div><div id="facts"></div></section></div>
+</div></div><div id="legacy" hidden><div id="ticker" class="line"></div>
 <div class="grid">
 <section class="panel" id="timeline"><div class="line bar"><h2 id="chartTitle">信号历史</h2><select id="strategy" aria-label="图表策略"></select><select class="right" id="metric" aria-label="图表指标"><option value="-1">入选数量</option><option value="0">T+1 涨跌幅</option><option value="1">T+3 涨跌幅</option><option value="2">T+5 涨跌幅</option><option value="3">T+10 涨跌幅</option></select></div>
 <div class="line plotinfo" id="tip"></div><div id="chart"></div><div class="line note"><span>点击柱线回看当日明细</span><span class="right" id="range"></span></div></section>
-<section class="panel" id="perf"><div class="line bar"><h2>策略回测</h2><small>平均涨跌 / 胜率</small><select id="period" class="right" aria-label="统计区间"><option value="1">所选单日</option><option value="10">近 10 日</option><option value="20">近 20 日</option><option value="60" selected>近 60 日</option><option value="250">全档案</option></select></div><div id="matrix"></div><div class="note" id="sample"></div></section>
+<section class="panel" id="perf"><div class="line bar"><h2>策略回测</h2><select id="weight" aria-label="回测加权方式"><option value="hit">信号等权</option><option value="daily">日期等权</option></select><select id="period" class="right" aria-label="统计区间"><option value="1">所选单日</option><option value="10">近 10 日</option><option value="20">近 20 日</option><option value="60" selected>近 60 日</option><option value="250">全档案</option></select></div><div id="matrix"></div><div class="note" id="sample"></div></section>
 </div>
-<section class="panel" id="researchPane" hidden><div class="bar line"><h2>逐日回测记录</h2><small id="subtitle"></small><button class="right" id="download">↓ 回测 CSV</button></div><div class="scroll" style="max-height:360px"><table id="journal"></table></div></section>
+<section class="panel" id="researchPane" hidden><div class="bar line"><h2>权重敏感性</h2><small>同一批信号，改变每个交易日的权重</small><select class="right" id="sensH" aria-label="权重比较周期"><option value="0">T+1</option><option value="1">T+3</option><option value="2" selected>T+5</option><option value="3">T+10</option></select></div><div id="sensitivity"></div><div class="bar line"><h2>逐日回测记录</h2><small id="subtitle"></small><button class="right" id="download">↓ 回测 CSV</button></div><div class="scroll" style="max-height:360px"><table id="journal"></table></div></section>
 <section class="panel" id="screen"><div id="tabs"></div>
 <div class="line tools"><input type="search" id="q" placeholder="输入代码或名称" aria-label="搜索证券"><select id="market" aria-label="市场"><option value="">全部市场</option><option value="sh">沪市</option><option value="sz">深市</option><option value="bj">北交所</option></select>
 <button id="advanced">条件筛选</button><button id="reset" class="plain">重置</button><span id="count"></span><span class="push"></span><button id="compare">对比</button>
 <div class="switch"><button id="quotes" onclick="columns(0)">行情</button><button id="after" onclick="columns(1)">选后表现</button></div></div>
 <div id="more" hidden><div class="line"><label>涨跌 %　<input type="number" step="any" id="lo" placeholder="最低"> — <input type="number" step="any" id="hi" placeholder="最高"></label><label>量比 ≥ <input type="number" step="any" id="vol" min="0"></label><label>J 值 ≤ <input type="number" step="any" id="j"></label><label>振幅 % ≤ <input type="number" step="any" id="amp"></label><label><input type="checkbox" id="ma"> 高于 MA20</label></div></div>
 <div class="scroll"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><div class="bar line" id="pages"></div></section>
-</div><footer>数据源　新浪财经 · 搜狐证券　 /　盘后快照，非实时行情。收益基于信号日收盘价，不含交易成本。仅供研究，不构成投资建议。<br>历史补算采用当前可用标的，存在幸存者偏差。未到期和缺价样本不计入统计。<a href="https://github.com/Elena0701/Yangyang-Stock/actions" target="_blank" rel="noopener">云端任务 ↗</a></footer></main>
-<dialog id="dlg"><button class="close" onclick="this.parentNode.close()" aria-label="关闭">×</button><div id="body"></div></dialog><script src="./screen.js?v=3"></script></body></html>
+</div></div><footer>数据源　新浪财经 · 搜狐证券　 /　盘后快照，非实时行情。因子组合按次日收盘模拟，信号回测按当日收盘统计。仅供研究，不构成投资建议。<br>历史补算采用当前可用标的，存在幸存者偏差。未到期与缺价样本不计入信号胜率。<a href="https://github.com/Elena0701/Yangyang-Stock/actions" target="_blank" rel="noopener">云端任务 ↗</a></footer></main>
+<dialog id="dlg"><button class="close" onclick="this.parentNode.close()" aria-label="关闭">×</button><div id="body"></div></dialog><script src="./screen.js?v=38"></script></body></html>
+

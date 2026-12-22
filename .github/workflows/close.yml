@@ -56,6 +56,9 @@ jobs:
           fi
           if [[ -f screen.js ]]; then
             if [[ ! -f site/meta.json ]]; then python3 publish.py; fi
+            python3 -u factors.py
+            python3 -u sim.py
+            python3 -m unittest -v test_research
             node --check site/screen.js
             echo 'READY=yes' >> "$GITHUB_ENV"
           fi
